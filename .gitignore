@@ -46,3 +46,6 @@ Thumbs.db
 
 # Also ignore uploads when mounted through a symlink
 /backend/uploads
+
+# Isolated development worktrees
+/.worktrees/
