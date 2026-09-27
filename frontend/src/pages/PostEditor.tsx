@@ -6,6 +6,10 @@ import { postsApi } from '@/api/posts'
 import { taxonomyApi } from '@/api/taxonomy'
 import { mediaApi } from '@/api/media'
 import RichEditor from '@/components/RichEditor'
+import MarkdownEditor from '@/components/MarkdownEditor'
+import { markdownApi } from '@/api/markdown'
+import { readMarkdownFile } from '@/lib/markdownFile'
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 import toast from 'react-hot-toast'
 import Spinner from '@/components/Spinner'
 import type { Term, Media } from '@/types'
@@ -31,6 +35,11 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
 
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
+  const [contentFormat, setContentFormat] = useState<'html' | 'markdown'>('html')
+  const [markdownSource, setMarkdownSource] = useState('')
+  const [saved, setSaved] = useState('')
+  const [converting, setConverting] = useState(false)
+  const [createdPostId, setCreatedPostId] = useState<number | null>(null)
   const [excerpt, setExcerpt] = useState('')
   const [slug, setSlug] = useState('')
   const [status, setStatus] = useState('draft')
@@ -53,6 +62,9 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
     if (!existingPost) return
     setTitle(existingPost.post_title)
     setContent(existingPost.post_content)
+    setContentFormat(existingPost.content_format || 'html')
+    setMarkdownSource(existingPost.markdown_source || '')
+    setSaved(JSON.stringify([existingPost.post_title, existingPost.post_content, existingPost.content_format || 'html', existingPost.markdown_source || '', existingPost.post_excerpt, existingPost.post_name, existingPost.post_status, existingPost.categories.map(c=>c.term_taxonomy_id), existingPost.tags.map(t=>t.term_taxonomy_id), existingPost.featured_image_id]))
     setExcerpt(existingPost.post_excerpt)
     setSlug(existingPost.post_name)
     setStatus(existingPost.post_status)
@@ -80,14 +92,48 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
     enabled: showMediaPicker,
   })
 
+  const snapshot = JSON.stringify([title, content, contentFormat, markdownSource, excerpt, slug, status, selectedCategoryIds, selectedTagIds, featuredImageId])
+  const emptySnapshot = JSON.stringify(['', '', 'html', '', '', '', 'draft', [], [], null])
+  useUnsavedChanges(snapshot !== (saved || emptySnapshot))
+  useEffect(() => {
+    if (createdPostId && snapshot === saved) navigate(`/${prefix}/${createdPostId}/edit`, { replace: true })
+  }, [createdPostId, snapshot, saved, navigate, prefix])
+
+  const changeFormat = async (next: 'html' | 'markdown') => {
+    if (next === contentFormat) return
+    if (next === 'markdown') {
+      if (content && content !== '<p></p>') { toast.error('Import Markdown to replace existing rich text, or clear it first.'); return }
+      setContentFormat('markdown'); return
+    }
+    if (!window.confirm('Convert to rich text? Markdown source will be discarded on save, and tables or other unsupported formatting may be lost.')) return
+    setConverting(true)
+    try { const result = await markdownApi.preview(markdownSource); setContent(result.html); setContentFormat('html'); setMarkdownSource('') }
+    catch { toast.error('Conversion failed; your Markdown is unchanged') }
+    finally { setConverting(false) }
+  }
+
+  const importFile = async (file?: File) => {
+    if (!file) return
+    try {
+      const document = await readMarkdownFile(file)
+      const hasContent = !!markdownSource || (!!content && content !== '<p></p>')
+      if (hasContent && !window.confirm('Replace the current content with this Markdown file?')) return
+      const extractTitle = !isEdit && !title && !hasContent
+      if (extractTitle && document.title) setTitle(document.title)
+      setMarkdownSource(!extractTitle && document.title ? `# ${document.title}\n\n${document.body}` : document.body)
+      setContentFormat('markdown')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Cannot read Markdown file') }
+  }
+
   const saveMutation = useMutation({
     mutationFn: (draft: boolean) => {
       const payload = {
         post_title: title,
-        post_content: content,
+        content_format: contentFormat,
+        ...(contentFormat === 'markdown' ? { markdown_source: markdownSource } : { post_content: content }),
         post_excerpt: excerpt,
         post_name: slug,
-        post_status: draft ? 'draft' : status,
+        post_status: draft ? 'draft' : (status === 'private' ? 'private' : 'publish'),
         category_ids: selectedCategoryIds,
         tag_ids: selectedTagIds,
         featured_image_id: featuredImageId,
@@ -98,9 +144,13 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
       return isPages ? postsApi.createPage(payload) : postsApi.create(payload)
     },
     onSuccess: (post) => {
+      const savedFields = JSON.parse(snapshot)
+      savedFields[6] = post.post_status
+      setSaved(JSON.stringify(savedFields))
+      setStatus(post.post_status)
       toast.success(`${label} saved!`)
       queryClient.invalidateQueries({ queryKey: [prefix] })
-      if (!isEdit) navigate(`/${prefix}/${post.ID}/edit`, { replace: true })
+      if (!isEdit) setCreatedPostId(post.ID)
     },
     onError: () => toast.error('Failed to save'),
   })
@@ -134,11 +184,11 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
         </button>
         <button
           onClick={() => saveMutation.mutate(false)}
-          disabled={saveMutation.isPending}
+          disabled={saveMutation.isPending || converting || status === 'future'}
           className="btn-primary py-1.5"
         >
           {saveMutation.isPending ? <Spinner className="w-4 h-4" /> : <Eye size={16} />}
-          {status === 'publish' ? 'Update' : 'Publish'}
+          {status === 'future' ? 'Scheduled (unsupported)' : status === 'publish' ? 'Update' : status === 'private' ? 'Save Private' : 'Publish'}
         </button>
       </div>
 
@@ -157,7 +207,17 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
 
           {/* Content */}
           <div className="card overflow-hidden">
-            <RichEditor content={content} onChange={setContent} placeholder="Write your content here..." />
+            <div className="p-3 border-b flex flex-wrap items-center gap-3">
+              <label htmlFor="editor-format" className="label mb-0">Editor format</label>
+              <select id="editor-format" className="input w-auto" value={contentFormat} disabled={converting} onChange={e => void changeFormat(e.target.value as 'html' | 'markdown')}>
+                <option value="html">Rich text</option><option value="markdown">Markdown</option>
+              </select>
+              <label className="btn-secondary cursor-pointer">Import .md
+                <input type="file" aria-label="Import Markdown file" accept=".md,.markdown" className="sr-only" onChange={e => { void importFile(e.target.files?.[0]); e.target.value = '' }} />
+              </label>
+            </div>
+            {contentFormat === 'markdown' ? <MarkdownEditor source={markdownSource} onChange={setMarkdownSource} /> :
+              <RichEditor content={content} onChange={setContent} placeholder="Write your content here..." />}
           </div>
 
           {/* Excerpt */}
@@ -184,6 +244,7 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
               >
+                {status === 'future' && <option value="future">Scheduled (unsupported)</option>}
                 {STATUS_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}

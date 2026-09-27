@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet } from 'react-router-dom'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import Layout from '@/components/Layout'
 import LoginPage from '@/pages/Login'
@@ -18,10 +18,8 @@ function AppLayout() {
   )
 }
 
-export default function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
+const router = createBrowserRouter(createRoutesFromElements(
+      <>
         <Route path="/login" element={<LoginPage />} />
 
         {/* All protected routes are wrapped in the sidebar layout */}
@@ -55,7 +53,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Route>
-      </Routes>
-    </BrowserRouter>
-  )
-}
+      </>
+))
+
+export default function App() { return <RouterProvider router={router} /> }

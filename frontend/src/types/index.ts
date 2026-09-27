@@ -31,6 +31,8 @@ export interface Author {
 }
 
 export interface Post {
+  content_format?: "html" | "markdown"
+  markdown_source?: string | null
   ID: number
   post_author: number
   author: Author | null
@@ -62,8 +64,10 @@ export interface PostListOut {
 }
 
 export interface PostCreatePayload {
+  content_format?: "html" | "markdown"
+  markdown_source?: string
   post_title: string
-  post_content: string
+  post_content?: string
   post_excerpt?: string
   post_status: string
   post_name?: string

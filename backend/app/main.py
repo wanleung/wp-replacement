@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
+from app.routers.markdown import router as markdown_router
 from app.routers.auth import router as auth_router
 from app.routers.posts import router as posts_router
 from app.routers.pages import router as pages_router
@@ -39,6 +40,7 @@ app.add_middleware(
 PREFIX = "/api"
 
 app.include_router(auth_router, prefix=PREFIX)
+app.include_router(markdown_router, prefix=PREFIX)
 app.include_router(posts_router, prefix=PREFIX)
 app.include_router(pages_router, prefix=PREFIX)
 app.include_router(categories_router, prefix=PREFIX)
