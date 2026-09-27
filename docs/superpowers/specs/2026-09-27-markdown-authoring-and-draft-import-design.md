@@ -1,7 +1,7 @@
 # Markdown authoring and draft import
 
 Date: 2026-09-27
-Status: Proposed design for written review; conversational approach approved.
+Status: Written design approved by the user on 2026-09-27.
 
 ## Outcome and scope
 
