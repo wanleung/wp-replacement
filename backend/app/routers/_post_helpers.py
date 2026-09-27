@@ -12,7 +12,7 @@ from app.config import settings
 from app.models.post import WPPost, WPPostMeta
 from app.models.term import WPTermTaxonomy, WPTermRelationship
 from app.models.user import WPUser
-from app.schemas.post import PostCreate, PostUpdate, PostOut, TermOut, AuthorOut
+from app.schemas.post import PostCreate, PostUpdate, PostOut, PostDetailOut, TermOut, AuthorOut
 
 
 def _slugify(text: str) -> str:
@@ -142,139 +142,80 @@ def _build_post_out(post: WPPost, db: Session) -> PostOut:
     )
 
 
-def create_post(
-    db: Session,
-    data: PostCreate,
-    author_id: int,
-    post_type: str = "post",
-) -> PostOut:
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    slug = _ensure_unique_slug(
-        db,
-        data.post_name or _slugify(data.post_title),
-        post_type,
-    )
-    post = WPPost(
-        post_author=author_id,
-        post_date=now,
-        post_date_gmt=now,
-        post_modified=now,
-        post_modified_gmt=now,
-        post_content=data.post_content,
-        post_title=data.post_title,
-        post_excerpt=data.post_excerpt,
-        post_status=data.post_status,
-        post_name=slug,
-        comment_status=data.comment_status,
-        ping_status=data.ping_status,
-        post_password=data.post_password,
-        menu_order=data.menu_order,
-        post_type=post_type,
-        guid=f"{settings.SITE_URL}/?p=0",
-    )
-    db.add(post)
-    db.flush()
+def _build_post_detail(post, db):
+    from app.services.post_content import read_content
+    state = read_content(db, post)
+    return PostDetailOut(**_build_post_out(post, db).model_dump(),
+        content_format=state.content_format, markdown_source=state.markdown_source)
 
-    # Update GUID with real ID
+
+def stage_create_post(db, data, author_id, post_type="post"):
+    from app.services.post_content import apply_content
+    from app.services.post_terms import validate_terms, set_terms, recount_terms
+    validate_terms(db, data.category_ids, data.tag_ids)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    post = WPPost(post_author=author_id, post_date=now, post_date_gmt=now,
+        post_modified=now, post_modified_gmt=now, post_title=data.post_title,
+        post_content="", post_excerpt=data.post_excerpt, post_status=data.post_status,
+        post_name=_ensure_unique_slug(db, data.post_name or _slugify(data.post_title), post_type),
+        comment_status=data.comment_status, ping_status=data.ping_status,
+        post_password=data.post_password, menu_order=data.menu_order, post_type=post_type,
+        guid="")
+    db.add(post); db.flush()
     post.guid = f"{settings.SITE_URL}/?p={post.ID}"
-
-    # Assign terms
-    all_tt_ids = data.category_ids + data.tag_ids
-    for tt_id in all_tt_ids:
-        rel = WPTermRelationship(object_id=post.ID, term_taxonomy_id=tt_id)
-        db.add(rel)
-        tt = db.query(WPTermTaxonomy).filter(
-            WPTermTaxonomy.term_taxonomy_id == tt_id
-        ).first()
-        if tt:
-            tt.count = tt.count + 1
-
-    # Featured image
+    apply_content(db, post, data)
+    affected = set_terms(db, post, data.category_ids, data.tag_ids)
+    recount_terms(db, affected)
     if data.featured_image_id is not None:
         _set_postmeta(db, post.ID, "_thumbnail_id", str(data.featured_image_id))
-
-    db.commit()
-    db.refresh(post)
-    return _build_post_out(post, db)
+    db.flush()
+    return post
 
 
-def update_post(db: Session, post: WPPost, data: PostUpdate) -> PostOut:
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-
-    if data.post_title is not None:
-        post.post_title = data.post_title
-    if data.post_content is not None:
-        post.post_content = data.post_content
-    if data.post_excerpt is not None:
-        post.post_excerpt = data.post_excerpt
-    if data.post_status is not None:
-        post.post_status = data.post_status
-    if data.comment_status is not None:
-        post.comment_status = data.comment_status
-    if data.ping_status is not None:
-        post.ping_status = data.ping_status
-    if data.post_password is not None:
-        post.post_password = data.post_password
-    if data.menu_order is not None:
-        post.menu_order = data.menu_order
+def stage_update_post(db, post, data):
+    from app.services.post_content import apply_content, set_meta
+    from app.services.post_terms import validate_terms, set_terms, recount_terms, assigned_term_ids
+    post = db.query(WPPost).filter_by(ID=post.ID).with_for_update().populate_existing().one()
+    validate_terms(db, data.category_ids, data.tag_ids)
+    affected = assigned_term_ids(db, post.ID)
+    apply_content(db, post, data)
+    for key in ("post_title", "post_excerpt", "post_status", "comment_status", "ping_status", "post_password", "menu_order"):
+        if getattr(data, key) is not None: setattr(post, key, getattr(data, key))
     if data.post_name is not None:
-        post.post_name = _ensure_unique_slug(
-            db, data.post_name, post.post_type, exclude_id=post.ID
-        )
-
-    post.post_modified = now
-    post.post_modified_gmt = now
-
-    # Update term relationships
-    if data.category_ids is not None or data.tag_ids is not None:
-        # Remove old relationships
-        old_rels = (
-            db.query(WPTermRelationship)
-            .join(
-                WPTermTaxonomy,
-                WPTermRelationship.term_taxonomy_id == WPTermTaxonomy.term_taxonomy_id,
-            )
-            .filter(
-                WPTermRelationship.object_id == post.ID,
-                WPTermTaxonomy.taxonomy.in_(["category", "post_tag"]),
-            )
-            .all()
-        )
-        for rel in old_rels:
-            tt = db.query(WPTermTaxonomy).filter(
-                WPTermTaxonomy.term_taxonomy_id == rel.term_taxonomy_id
-            ).first()
-            if tt and tt.count > 0:
-                tt.count = tt.count - 1
-            db.delete(rel)
-        db.flush()
-
-        new_ids = (data.category_ids or []) + (data.tag_ids or [])
-        for tt_id in new_ids:
-            rel = WPTermRelationship(object_id=post.ID, term_taxonomy_id=tt_id)
-            db.add(rel)
-            tt = db.query(WPTermTaxonomy).filter(
-                WPTermTaxonomy.term_taxonomy_id == tt_id
-            ).first()
-            if tt:
-                tt.count = tt.count + 1
-
-    # Featured image
-    if data.featured_image_id is not None:
-        _set_postmeta(db, post.ID, "_thumbnail_id", str(data.featured_image_id))
-
-    db.commit()
-    db.refresh(post)
-    return _build_post_out(post, db)
+        post.post_name = _ensure_unique_slug(db, data.post_name, post.post_type, post.ID)
+    post.post_modified = datetime.now(timezone.utc).replace(tzinfo=None)
+    post.post_modified_gmt = post.post_modified
+    affected |= set_terms(db, post, data.category_ids, data.tag_ids)
+    recount_terms(db, affected)
+    if "featured_image_id" in data.model_fields_set:
+        set_meta(db, post.ID, "_thumbnail_id", str(data.featured_image_id) if data.featured_image_id else None)
+    db.flush()
+    return post
 
 
-def delete_post(db: Session, post: WPPost) -> None:
-    # Decrement term counts
-    for rel in post.term_relationships:
-        tt = db.query(WPTermTaxonomy).filter(
-            WPTermTaxonomy.term_taxonomy_id == rel.term_taxonomy_id
-        ).first()
-        if tt and tt.count > 0:
-            tt.count = tt.count - 1
-    db.delete(post)
+def create_post(db, data, author_id, post_type="post"):
+    try:
+        post = stage_create_post(db, data, author_id, post_type)
+        db.commit(); db.refresh(post)
+        return _build_post_detail(post, db)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def update_post(db, post, data):
+    try:
+        post = stage_update_post(db, post, data)
+        db.commit(); db.refresh(post)
+        return _build_post_detail(post, db)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def delete_post(db, post):
+    from app.services.post_terms import assigned_term_ids, recount_terms
+    affected = assigned_term_ids(db, post.ID)
+    db.delete(post); db.flush()
+    recount_terms(db, affected)
     db.commit()

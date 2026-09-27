@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Literal
 from pydantic import BaseModel
 
 
@@ -37,6 +37,8 @@ class PostBase(BaseModel):
 
 
 class PostCreate(PostBase):
+    content_format: Optional[Literal["html", "markdown"]] = None
+    markdown_source: Optional[str] = None
     post_type: str = "post"
     category_ids: List[int] = []   # term_taxonomy_ids for category
     tag_ids: List[int] = []        # term_taxonomy_ids for post_tag
@@ -44,6 +46,8 @@ class PostCreate(PostBase):
 
 
 class PostUpdate(BaseModel):
+    content_format: Optional[Literal["html", "markdown"]] = None
+    markdown_source: Optional[str] = None
     post_title: Optional[str] = None
     post_content: Optional[str] = None
     post_excerpt: Optional[str] = None
@@ -72,6 +76,11 @@ class PostOut(PostBase):
     comment_count: int = 0
 
     model_config = {"from_attributes": True}
+
+
+class PostDetailOut(PostOut):
+    content_format: Literal["html", "markdown"] = "html"
+    markdown_source: Optional[str] = None
 
 
 class PostListOut(BaseModel):

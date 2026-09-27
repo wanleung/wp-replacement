@@ -8,9 +8,9 @@ from app.dependencies import get_current_user, require_editor
 from app.models.post import WPPost
 from app.models.term import WPTermRelationship, WPTermTaxonomy, WPTerm
 from app.models.user import WPUser
-from app.schemas.post import PostCreate, PostUpdate, PostOut, PostListOut
+from app.schemas.post import PostCreate, PostUpdate, PostOut, PostDetailOut, PostListOut
 from app.routers._post_helpers import (
-    create_post, update_post, delete_post, _build_post_out
+    create_post, update_post, delete_post, _build_post_out, _build_post_detail
 )
 
 router = APIRouter(prefix="/pages", tags=["pages"])
@@ -75,16 +75,16 @@ def list_pages(
     )
 
 
-@router.get("/{page_id}", response_model=PostOut)
+@router.get("/{page_id}", response_model=PostDetailOut)
 def get_page(
     page_id: int,
     db: Session = Depends(get_db),
     current_user: WPUser = Depends(get_current_user),
 ):
-    return _build_post_out(_get_page_or_404(db, page_id), db)
+    return _build_post_detail(_get_page_or_404(db, page_id), db)
 
 
-@router.post("", response_model=PostOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=PostDetailOut, status_code=status.HTTP_201_CREATED)
 def create_new_page(
     data: PostCreate,
     db: Session = Depends(get_db),
@@ -93,7 +93,7 @@ def create_new_page(
     return create_post(db, data, current_user.ID, post_type="page")
 
 
-@router.put("/{page_id}", response_model=PostOut)
+@router.put("/{page_id}", response_model=PostDetailOut)
 def update_existing_page(
     page_id: int,
     data: PostUpdate,
