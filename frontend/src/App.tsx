@@ -5,6 +5,7 @@ import LoginPage from '@/pages/Login'
 import DashboardPage from '@/pages/Dashboard'
 import PostsList from '@/pages/PostsList'
 import PostEditor from '@/pages/PostEditor'
+import MarkdownImport from '@/pages/MarkdownImport'
 import MediaLibrary from '@/pages/MediaLibrary'
 import TermManager from '@/pages/TermManager'
 import CommentsPage from '@/pages/CommentsPage'
@@ -29,6 +30,7 @@ const router = createBrowserRouter(createRoutesFromElements(
 
             {/* Posts */}
             <Route path="posts" element={<PostsList />} />
+            <Route path="posts/import" element={<MarkdownImport />} />
             <Route path="posts/new" element={<PostEditor />} />
             <Route path="posts/:id/edit" element={<PostEditor />} />
 
