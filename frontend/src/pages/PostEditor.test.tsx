@@ -4,11 +4,12 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PostEditor from './PostEditor'
 import { postsApi } from '@/api/posts'
+import { markdownApi } from '@/api/markdown'
 import type { Post } from '@/types'
 vi.mock('@/api/posts',()=>({postsApi:{get:vi.fn(),update:vi.fn(),create:vi.fn()}}))
 vi.mock('@/api/taxonomy',()=>({taxonomyApi:{listCategories:async()=>({items:[]}),listTags:async()=>({items:[]})}}))
 vi.mock('@/api/media',()=>({mediaApi:{list:async()=>({items:[]})}}))
-vi.mock('@/api/markdown',()=>({markdownApi:{preview:async()=>({html:'<table><tbody><tr><td>Saved cell</td></tr></tbody></table>',heading_ids:[]})}}))
+vi.mock('@/api/markdown',()=>({markdownApi:{preview:vi.fn(async()=>({html:'<table><tbody><tr><td>Saved cell</td></tr></tbody></table>',heading_ids:[]}))}}))
 const post={ID:42,post_title:'Title',post_content:'<table><tr><td>Saved cell</td></tr></table>',markdown_source:'| Saved cell |',content_format:'markdown',post_excerpt:'',post_name:'title',post_status:'draft',categories:[],tags:[],featured_image_id:null,featured_image_url:null} as unknown as Post
 function mount() {
  const router=createMemoryRouter([{path:'/posts/:id/edit',element:<PostEditor/>},{path:'/posts',element:<p>Post list</p>}],{initialEntries:['/posts/42/edit']})
@@ -64,4 +65,32 @@ it('a successful new-post save navigates without asking to discard saved work',a
  fireEvent.click(screen.getByRole('button',{name:'Publish'}))
  expect(await screen.findByText('Saved editor')).toBeInTheDocument()
  expect(confirm).not.toHaveBeenCalled()
+})
+
+it('freezes content and file replacement while conversion is pending',async()=>{
+ vi.mocked(postsApi.get).mockResolvedValue(post)
+ vi.spyOn(window,'confirm').mockReturnValue(true)
+ let finish!: (result: {html:string;heading_ids:string[]})=>void
+ vi.mocked(markdownApi.preview).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve}))
+ mount();await screen.findByRole('textbox',{name:'Markdown source'})
+ fireEvent.change(screen.getByLabelText('Editor format'),{target:{value:'html'}})
+ expect(screen.getByRole('textbox',{name:'Markdown source'})).toBeDisabled()
+ expect(screen.getByLabelText('Import Markdown file')).toBeDisabled()
+ expect(screen.getByRole('button',{name:'Save Draft'})).toBeDisabled()
+ finish({html:'<p>Converted</p>',heading_ids:[]})
+ await waitFor(()=>expect(screen.queryByRole('textbox',{name:'Markdown source'})).toBeNull())
+})
+it('freezes edits during a save and reopens the submitted content',async()=>{
+ vi.mocked(postsApi.get).mockResolvedValue(post)
+ let finish!: (result:Post)=>void
+ vi.mocked(postsApi.update).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve}))
+ mount();await screen.findByRole('textbox',{name:'Markdown source'})
+ fireEvent.change(screen.getByRole('textbox',{name:'Markdown source'}),{target:{value:'Submitted'}})
+ fireEvent.click(screen.getByRole('button',{name:'Save Draft'}))
+ await waitFor(()=>expect(screen.getByRole('textbox',{name:'Markdown source'})).toBeDisabled())
+ expect(screen.getByPlaceholderText('Add title')).toBeDisabled()
+ expect(screen.getByLabelText('Import Markdown file')).toBeDisabled()
+ finish({...post,markdown_source:'Submitted',post_content:'<p>Submitted</p>'})
+ await waitFor(()=>expect(screen.getByRole('textbox',{name:'Markdown source'})).toBeEnabled())
+ expect(screen.getByRole('textbox',{name:'Markdown source'})).toHaveValue('Submitted')
 })

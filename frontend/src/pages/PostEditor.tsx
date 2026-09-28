@@ -149,7 +149,8 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
       setSaved(JSON.stringify(savedFields))
       setStatus(post.post_status)
       toast.success(`${label} saved!`)
-      queryClient.invalidateQueries({ queryKey: [prefix] })
+      queryClient.setQueryData([prefix, String(post.ID)], post)
+      queryClient.invalidateQueries({ queryKey: [prefix], exact: true })
       if (!isEdit) setCreatedPostId(post.ID)
     },
     onError: () => toast.error('Failed to save'),
@@ -164,7 +165,7 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
   }
 
   return (
-    <div className="space-y-5 max-w-5xl mx-auto">
+    <fieldset disabled={saveMutation.isPending || converting} inert={saveMutation.isPending || converting} className="space-y-5 max-w-5xl mx-auto min-w-0">
       {/* Header */}
       <div className="flex items-center gap-4">
         <button onClick={() => navigate(`/${prefix}`)} className="btn-secondary py-1.5">
@@ -387,6 +388,6 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
           </div>
         </div>
       )}
-    </div>
+    </fieldset>
   )
 }

@@ -106,3 +106,13 @@ npm run build
 The test database is disposable, uses tmpfs, and has no production data mounts.
 The fixture refuses a database without a `wpr_test_` name or the configured application
 database URL. Never configure that variable with a real WordPress database.
+
+For a reviewed correction of existing published slugs or taxonomy assignments,
+use `python -m app.commands.update_post_metadata --manifest corrections.json
+--author-id 1 --preview --report preview.json`, then the same command with
+`--apply --backup before.json --report applied.json`. The manifest contains
+`changes`, each with `post_id`, `expected_fingerprint` from
+`post_fingerprint`, and only the `slug`, `category_ids`, or `tag_ids` being
+changed. A stale fingerprint stops the batch. This command preserves article
+content, title, author, status, and all date fields. Keep manifests and reports
+under ignored `local-publishing/`.

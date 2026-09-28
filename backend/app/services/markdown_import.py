@@ -119,6 +119,8 @@ def _prepare(db, request, author, lock=False):
         for item in output:
             try:
                 resolved = resolve_document_links(docs[item.filename][0], item.filename, targets)
+                if item.action == 'unchanged' and read_content(db, rows[item.filename]).markdown_source != resolved.source:
+                    item.action = 'update-draft'
                 if resolved.draft_dependencies:
                     item.warnings.append('Links to drafts: ' + ', '.join(resolved.draft_dependencies))
             except (ValueError, KeyError) as exc:
@@ -136,7 +138,7 @@ def preview_import(db, request, author):
 def apply_import(request, author_id, expected_preview_hash, session_factory):
     engine = session_factory.kw['bind']
     lock_name = 'wpr-import:' + hashlib.sha256(request.namespace.encode()).hexdigest()[:48]
-    with engine.connect() as connection:
+    with engine.connect().execution_options(isolation_level='READ COMMITTED') as connection:
         acquired = connection.execute(text('SELECT GET_LOCK(:name, 5)'), {'name': lock_name}).scalar()
         connection.commit()
         if acquired != 1: raise HTTPException(409, 'Another import is running; retry preview shortly')

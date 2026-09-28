@@ -1,6 +1,7 @@
 """Resolve collection links in parsed Markdown, never in code examples."""
 from dataclasses import dataclass
 import re
+import string
 from urllib.parse import urlsplit, unquote, quote
 import mistune
 from mistune.renderers.markdown import MarkdownRenderer
@@ -21,13 +22,17 @@ class ResolvedDocument:
 
 
 class SourceRenderer(MarkdownRenderer):
+    def text(self, token, state):
+        # AST text has already lost source escapes; retain its literal semantics.
+        return re.sub("([" + re.escape(string.punctuation) + "])", r"\\\1", token["raw"])
+
     def strikethrough(self, token, state):
         return '~~' + self.render_children(token, state) + '~~'
 
     def table(self, token, state):
         head, body = token['children']
         def row(cells):
-            return '| ' + ' | '.join(self.render_children(cell, state).replace('|', '\\|') for cell in cells) + ' |\n'
+            return '| ' + ' | '.join(re.sub(r'(?<!\\)\|', r'\\|', self.render_children(cell, state)) for cell in cells) + ' |\n'
         align = {None: '---', 'left': ':---', 'right': '---:', 'center': ':---:'}
         result = row(head['children'])
         result += '| ' + ' | '.join(align[c['attrs'].get('align')] for c in head['children']) + ' |\n'

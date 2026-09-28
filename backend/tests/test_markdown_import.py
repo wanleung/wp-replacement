@@ -139,3 +139,39 @@ class ImportTests(MySQLTest):
         self.assertEqual(cm.exception.status_code,403)
         req=self.request();req.published_targets={'old.md':999999}
         with self.assertRaises(HTTPException): self.preview(req)
+
+    def test_reimport_refreshes_links_when_target_slug_changes(self):
+        req=self.request('[next](b.md)');req.site.permalink_structure='/%postname%/'
+        req.items.append(type(req.items[0])(filename='b.md',markdown_source='# Second',slug='old-target'))
+        result=self.apply(req);aid,bid=[p.post_id for p in result.items]
+        req.items[1].slug='new-target'
+        self.assertEqual(self.preview(req).items[0].action,'update-draft')
+        self.apply(req);self.db.rollback()
+        self.assertIn('https://example.test/new-target',self.db.get(WPPost,aid).post_content)
+        update_post(self.db,self.db.get(WPPost,bid),PostUpdate(post_status='publish'))
+        req.items.pop();req.published_targets={'b.md':bid}
+        self.apply(req)
+        self.db.rollback();update_post(self.db,self.db.get(WPPost,bid),PostUpdate(post_name='published-target'))
+        self.assertEqual(self.preview(req).items[0].action,'update-draft')
+        self.apply(req);self.db.rollback()
+        self.assertIn('https://example.test/published-target',self.db.get(WPPost,aid).post_content)
+        self.assertEqual(self.preview(req).items[0].action,'unchanged')
+
+    def test_concurrent_source_only_edit_is_seen_after_transaction_begins(self):
+        from app.services import markdown_import
+        req=self.request('# Article\n\n**Body**');pid=self.apply(req).items[0].post_id
+        changed=self.request('# Article\n\nImported change');preview=self.preview(changed)
+        real=markdown_import._published_targets
+        def edit_after_auth_snapshot(db,request):
+            with self.factory() as editor:
+                post=editor.get(WPPost,pid)
+                original_html=post.post_content
+                update_post(editor,post,PostUpdate(markdown_source='__Body__\n',content_format='markdown'))
+                self.assertEqual(post.post_content,original_html)
+            return real(db,request)
+        with patch.object(markdown_import,'_published_targets',side_effect=edit_after_auth_snapshot):
+            with self.assertRaises(HTTPException) as caught:self.apply(changed,preview)
+        self.assertEqual(caught.exception.status_code,409)
+        self.db.rollback()
+        from app.services.post_content import read_content
+        self.assertEqual(read_content(self.db,self.db.get(WPPost,pid)).markdown_source,'__Body__\n')

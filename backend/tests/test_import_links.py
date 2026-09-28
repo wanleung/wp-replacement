@@ -37,3 +37,11 @@ class LinkTests(unittest.TestCase):
         post=SimpleNamespace(ID=42,post_name='hello')
         self.assertEqual(canonical_post_url(ImportSite(base_url='https://example.test',permalink_structure='/blog/archives/%post_id%'),post),'https://example.test/blog/archives/42')
         with self.assertRaises(ValueError): canonical_post_url(ImportSite(base_url='https://example.test',permalink_structure='/%year%/'),post)
+
+    def test_literal_link_and_image_syntax_stays_literal(self):
+        for source in (r'\[not a link](missing.md)', r'\!\[not an image](missing.png)', r'\*literal\* and \[reference][x]\n\n[x]: missing.md'):
+            with self.subTest(source=source):
+                result=resolve_document_links(source,'a.md',self.targets)
+                self.assertNotIn('<a ',result.html)
+                self.assertNotIn('<img',result.html)
+                self.assertNotIn('<em>',result.html)
