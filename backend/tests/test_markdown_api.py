@@ -37,3 +37,19 @@ class PreviewAPITests(MySQLTest):
         self.assertEqual(loaded['markdown_source'],'**Hello**')
         updated=self.client.put(f'/api/posts/{pid}',headers=self.headers,json={'post_title':'Updated'})
         self.assertEqual(updated.json()['markdown_source'],'**Hello**')
+
+    def test_batch_http_apply_is_authenticated_and_draft_only(self):
+        from unittest.mock import patch
+        request={'namespace':'api-test','site':{'base_url':'https://example.test'},'items':[{'filename':'a.md','markdown_source':'# API article\n\nBody'}]}
+        self.assertEqual(self.client.post('/api/markdown/import/preview',json=request).status_code,401)
+        preview=self.client.post('/api/markdown/import/preview',headers=self.headers,json=request)
+        self.assertEqual(preview.status_code,200)
+        with patch('app.routers.markdown.SessionLocal',self.factory):
+            response=self.client.post('/api/markdown/import/apply',headers=self.headers,json={'request':request,'preview_hash':preview.json()['preview_hash']})
+        self.assertEqual(response.status_code,200)
+        pid=response.json()['items'][0]['post_id']
+        loaded=self.client.get(f'/api/posts/{pid}',headers=self.headers).json()
+        self.assertEqual(loaded['post_status'],'draft')
+        self.assertIn('Body',loaded['markdown_source'])
+        request['items'][0]['post_status']='publish'
+        self.assertEqual(self.client.post('/api/markdown/import/preview',headers=self.headers,json=request).status_code,422)
