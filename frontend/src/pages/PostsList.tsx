@@ -68,6 +68,7 @@ export default function PostsList({ isPages = false }: PostsListProps) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <h1 className="text-2xl font-bold text-gray-900 flex-1">{label}s</h1>
+        {!isPages && <Link to="/posts/import" className="btn-secondary">Import Markdown</Link>}
         <Link to={`/${prefix}/new`} className="btn-primary">
           <Plus size={16} />
           New {label}

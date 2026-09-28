@@ -1,10 +1,11 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet } from 'react-router-dom'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import Layout from '@/components/Layout'
 import LoginPage from '@/pages/Login'
 import DashboardPage from '@/pages/Dashboard'
 import PostsList from '@/pages/PostsList'
 import PostEditor from '@/pages/PostEditor'
+import MarkdownImport from '@/pages/MarkdownImport'
 import MediaLibrary from '@/pages/MediaLibrary'
 import TermManager from '@/pages/TermManager'
 import CommentsPage from '@/pages/CommentsPage'
@@ -18,10 +19,8 @@ function AppLayout() {
   )
 }
 
-export default function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
+const router = createBrowserRouter(createRoutesFromElements(
+      <>
         <Route path="/login" element={<LoginPage />} />
 
         {/* All protected routes are wrapped in the sidebar layout */}
@@ -31,6 +30,7 @@ export default function App() {
 
             {/* Posts */}
             <Route path="posts" element={<PostsList />} />
+            <Route path="posts/import" element={<MarkdownImport />} />
             <Route path="posts/new" element={<PostEditor />} />
             <Route path="posts/:id/edit" element={<PostEditor />} />
 
@@ -55,7 +55,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Route>
-      </Routes>
-    </BrowserRouter>
-  )
-}
+      </>
+))
+
+export default function App() { return <RouterProvider router={router} /> }

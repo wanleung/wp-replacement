@@ -49,3 +49,6 @@ Thumbs.db
 
 # Isolated development worktrees
 /.worktrees/
+
+# Private editorial manifests, manuscripts, and operation reports
+/local-publishing/

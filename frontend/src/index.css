@@ -59,3 +59,14 @@
   @apply text-gray-400 pointer-events-none float-left h-0;
   content: attr(data-placeholder);
 }
+
+.markdown-preview { line-height: 1.7; overflow-wrap: anywhere; }
+.markdown-preview p, .markdown-preview ul, .markdown-preview ol, .markdown-preview blockquote { margin: 1em 0; }
+.markdown-preview h1, .markdown-preview h2, .markdown-preview h3, .markdown-preview h4 { font-weight: 700; margin: 1.2em 0 .5em; }
+.markdown-preview h1 { font-size: 1.8rem; } .markdown-preview h2 { font-size: 1.4rem; }
+.markdown-preview ul { list-style: disc; padding-left: 1.5em; } .markdown-preview ol { list-style: decimal; padding-left: 1.5em; }
+.markdown-preview pre { overflow-x: auto; padding: 1em; background: #f3f4f6; border-radius: .5em; }
+.markdown-preview code { font-family: monospace; } .markdown-preview a { color: #2563eb; text-decoration: underline; }
+.markdown-preview table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1em 0; }
+.markdown-preview th, .markdown-preview td { border: 1px solid #d1d5db; padding: .4em .8em; }
+.markdown-preview blockquote { border-left: 3px solid #9ca3af; padding-left: 1em; }

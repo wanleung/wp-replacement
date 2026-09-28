@@ -3,6 +3,8 @@ from datetime import datetime
 from sqlalchemy import BigInteger, DateTime, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from sqlalchemy.dialects.mysql import LONGTEXT
+
 from app.config import settings
 from app.database import Base
 
@@ -20,7 +22,7 @@ class WPPost(Base):
     post_date_gmt: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
-    post_content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    post_content: Mapped[str] = mapped_column(Text().with_variant(LONGTEXT(), "mysql"), nullable=False, default="")
     post_title: Mapped[str] = mapped_column(Text, nullable=False, default="")
     post_excerpt: Mapped[str] = mapped_column(Text, nullable=False, default="")
     post_status: Mapped[str] = mapped_column(
@@ -79,7 +81,7 @@ class WPPostMeta(Base):
     meta_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     post_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     meta_key: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
-    meta_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meta_value: Mapped[str | None] = mapped_column(Text().with_variant(LONGTEXT(), "mysql"), nullable=True)
 
     post: Mapped[WPPost] = relationship(
         "WPPost",
