@@ -19,6 +19,10 @@ export const mediaApi = {
     form.append('file', file)
     const { data } = await apiClient.post<Media>('/media', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      // The shared 30s client timeout is far too short for a large file on a
+      // slow connection — axios would abort mid-transfer and report it as a
+      // generic failure. Matches the proxy's 300s upload timeouts.
+      timeout: 300_000,
       onUploadProgress: (e) => {
         if (onProgress && e.total) {
           onProgress(Math.round((e.loaded / e.total) * 100))

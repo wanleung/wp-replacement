@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Upload, Trash2, X, Image as ImageIcon, Film, Music, File } from 'lucide-react'
 import { useDropzone } from 'react-dropzone'
+import { AxiosError } from 'axios'
 import { mediaApi } from '@/api/media'
 import { format } from 'date-fns'
 import toast from 'react-hot-toast'
@@ -20,6 +21,31 @@ function formatBytes(bytes: number | null): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// A bare "upload failed" leaves no way to tell a too-large file from an
+// unsupported type or a dropped connection, so name the actual cause.
+function describeUploadError(error: unknown, file: File): string {
+  if (!(error instanceof AxiosError)) return 'upload failed'
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+    return 'upload timed out — connection may be too slow for this file'
+  }
+  const status = error.response?.status
+  const detail = (error.response?.data as { detail?: string } | undefined)?.detail
+  switch (status) {
+    case 413:
+      return `too large at ${formatBytes(file.size)} (50 MB limit)`
+    case 415:
+      return detail ?? `file type "${file.type || 'unknown'}" is not allowed`
+    case 401:
+      return 'your session expired — sign in again'
+    case 403:
+      return 'you do not have permission to upload'
+    case undefined:
+      return 'could not reach the server'
+    default:
+      return detail ?? `upload failed (HTTP ${status})`
+  }
 }
 
 export default function MediaLibrary() {
@@ -52,8 +78,8 @@ export default function MediaLibrary() {
         await mediaApi.upload(file, setUploadProgress)
         toast.success(`"${file.name}" uploaded`)
         queryClient.invalidateQueries({ queryKey: ['media'] })
-      } catch {
-        toast.error(`Failed to upload "${file.name}"`)
+      } catch (error) {
+        toast.error(`${file.name}: ${describeUploadError(error, file)}`)
       } finally {
         setUploading(false)
         setUploadProgress(0)
