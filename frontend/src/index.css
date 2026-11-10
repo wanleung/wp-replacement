@@ -55,6 +55,14 @@
 .ProseMirror pre code { @apply bg-transparent p-0 text-inherit; }
 .ProseMirror a { @apply text-blue-600 underline cursor-pointer; }
 .ProseMirror img { @apply max-w-full rounded-lg my-3; }
+/* Mirrors the published figure styling so the editor shows what readers get. */
+.ProseMirror figure { @apply my-6 text-center; }
+.ProseMirror figure img { @apply mx-auto block my-0; }
+.ProseMirror figcaption { @apply mt-3 text-sm text-gray-500 leading-relaxed; }
+.ProseMirror figcaption:empty::before {
+  @apply text-gray-400 pointer-events-none;
+  content: 'Caption…';
+}
 .ProseMirror p.is-editor-empty:first-child::before {
   @apply text-gray-400 pointer-events-none float-left h-0;
   content: attr(data-placeholder);
@@ -70,3 +78,6 @@
 .markdown-preview table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1em 0; }
 .markdown-preview th, .markdown-preview td { border: 1px solid #d1d5db; padding: .4em .8em; }
 .markdown-preview blockquote { border-left: 3px solid #9ca3af; padding-left: 1em; }
+.markdown-preview figure { margin: 2em 0; text-align: center; }
+.markdown-preview figure img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.markdown-preview figcaption { margin-top: .75em; color: #6b7280; font-size: .9rem; }

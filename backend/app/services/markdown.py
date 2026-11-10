@@ -10,6 +10,17 @@ import nh3
 MAX_SOURCE_BYTES = 1_048_576
 PLUGINS = ['table', 'strikethrough']
 
+# A paragraph holding nothing but an image — optionally wrapped in a link — is a
+# figure, and the image's Markdown title becomes its caption:
+#     [![alt](src "caption")](href)
+# An image with text around it stays inline, and one with no title stays a plain
+# image, so existing posts render exactly as before.
+_LONE_IMAGE = re.compile(
+    r'^(?:(?P<anchor><a\b[^>]*>)\s*(?P<linked><img\b[^>]*?/?>)\s*</a>'
+    r'|(?P<bare><img\b[^>]*?/?>))$'
+)
+_TITLE_ATTR = re.compile(r'\stitle="([^"]*)"')
+
 @dataclass(frozen=True)
 class RenderedMarkdown:
     html: str
@@ -42,6 +53,19 @@ class ArticleRenderer(mistune.HTMLRenderer):
         super().__init__(escape=True)
         self.heading_ids: list[str] = []
 
+    def paragraph(self, text: str) -> str:
+        match = _LONE_IMAGE.match(text.strip())
+        if match:
+            img = match['linked'] or match['bare']
+            title = _TITLE_ATTR.search(img)
+            if title:
+                # The title is already HTML-escaped by the image renderer, so it
+                # is safe to move verbatim into the caption's text content.
+                img = _TITLE_ATTR.sub('', img, count=1)
+                media = f"{match['anchor']}{img}</a>" if match['anchor'] else img
+                return f'<figure>{media}<figcaption>{title[1]}</figcaption></figure>\n'
+        return super().paragraph(text)
+
     def heading(self, text: str, level: int, **attrs) -> str:
         plain = unescape(re.sub(r'<[^>]*>', '', text))
         base = re.sub(r'[^\w\s-]', '', plain.lower())
@@ -64,7 +88,7 @@ def _attribute(tag: str, attr: str, value: str) -> str | None:
 
 
 _CLEANER = nh3.Cleaner(
-    tags=set('p br hr h1 h2 h3 h4 h5 h6 strong em del blockquote ul ol li pre code a img table thead tbody tr th td'.split()),
+    tags=set('p br hr h1 h2 h3 h4 h5 h6 strong em del blockquote ul ol li pre code a img figure figcaption table thead tbody tr th td'.split()),
     attributes={'a': {'href', 'title'}, 'img': {'src', 'alt', 'title'},
                 'code': {'class'}, 'ol': {'start'}, **{f'h{n}': {'id'} for n in range(1, 7)}},
     attribute_filter=_attribute,
