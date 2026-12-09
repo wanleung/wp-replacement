@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List, Literal
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class TermOut(BaseModel):
@@ -29,11 +29,19 @@ class PostBase(BaseModel):
     post_content: str = ""
     post_excerpt: str = ""
     post_status: str = "draft"
+    post_date: Optional[datetime] = None
     post_name: str = ""
     comment_status: str = "open"
     ping_status: str = "open"
     post_password: str = ""
     menu_order: int = 0
+
+    @field_validator("post_date")
+    @classmethod
+    def post_date_is_site_local(cls, value):
+        if value is not None and value.tzinfo is not None and value.utcoffset() is not None:
+            raise ValueError("post_date must be a WordPress site-local date and time")
+        return value
 
 
 class PostCreate(PostBase):
@@ -52,6 +60,7 @@ class PostUpdate(BaseModel):
     post_content: Optional[str] = None
     post_excerpt: Optional[str] = None
     post_status: Optional[str] = None
+    post_date: Optional[datetime] = None
     post_name: Optional[str] = None
     comment_status: Optional[str] = None
     ping_status: Optional[str] = None

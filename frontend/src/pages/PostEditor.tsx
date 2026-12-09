@@ -43,6 +43,7 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
   const [excerpt, setExcerpt] = useState('')
   const [slug, setSlug] = useState('')
   const [status, setStatus] = useState('draft')
+  const [postDate, setPostDate] = useState('')
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([])
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([])
   const [featuredImageId, setFeaturedImageId] = useState<number | null>(null)
@@ -64,7 +65,9 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
     setContent(existingPost.post_content)
     setContentFormat(existingPost.content_format || 'html')
     setMarkdownSource(existingPost.markdown_source || '')
-    setSaved(JSON.stringify([existingPost.post_title, existingPost.post_content, existingPost.content_format || 'html', existingPost.markdown_source || '', existingPost.post_excerpt, existingPost.post_name, existingPost.post_status, existingPost.categories.map(c=>c.term_taxonomy_id), existingPost.tags.map(t=>t.term_taxonomy_id), existingPost.featured_image_id]))
+    const loadedPostDate = existingPost.post_date?.slice(0, 16) || ''
+    setPostDate(loadedPostDate)
+    setSaved(JSON.stringify([existingPost.post_title, existingPost.post_content, existingPost.content_format || 'html', existingPost.markdown_source || '', existingPost.post_excerpt, existingPost.post_name, existingPost.post_status, existingPost.categories.map(c=>c.term_taxonomy_id), existingPost.tags.map(t=>t.term_taxonomy_id), existingPost.featured_image_id, loadedPostDate]))
     setExcerpt(existingPost.post_excerpt)
     setSlug(existingPost.post_name)
     setStatus(existingPost.post_status)
@@ -92,8 +95,8 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
     enabled: showMediaPicker,
   })
 
-  const snapshot = JSON.stringify([title, content, contentFormat, markdownSource, excerpt, slug, status, selectedCategoryIds, selectedTagIds, featuredImageId])
-  const emptySnapshot = JSON.stringify(['', '', 'html', '', '', '', 'draft', [], [], null])
+  const snapshot = JSON.stringify([title, content, contentFormat, markdownSource, excerpt, slug, status, selectedCategoryIds, selectedTagIds, featuredImageId, postDate])
+  const emptySnapshot = JSON.stringify(['', '', 'html', '', '', '', 'draft', [], [], null, ''])
   useUnsavedChanges(snapshot !== (saved || emptySnapshot))
   useEffect(() => {
     if (createdPostId && snapshot === saved) navigate(`/${prefix}/${createdPostId}/edit`, { replace: true })
@@ -134,6 +137,7 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
         post_excerpt: excerpt,
         post_name: slug,
         post_status: draft ? 'draft' : (status === 'private' ? 'private' : 'publish'),
+        ...((isEdit ? postDate !== (existingPost?.post_date?.slice(0, 16) || '') : !!postDate) ? { post_date: postDate } : {}),
         category_ids: selectedCategoryIds,
         tag_ids: selectedTagIds,
         featured_image_id: featuredImageId,
@@ -250,6 +254,17 @@ export default function PostEditor({ isPages = false }: PostEditorProps) {
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="post-date">Publish date and time</label>
+              <input
+                id="post-date"
+                type="datetime-local"
+                className="input text-sm"
+                value={postDate}
+                onChange={(e) => setPostDate(e.target.value)}
+              />
+              <p className="mt-1 text-xs text-gray-500">Enter the date and time in your WordPress site’s local timezone.</p>
             </div>
             <div>
               <label className="label">Slug (URL)</label>

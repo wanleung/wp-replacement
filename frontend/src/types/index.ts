@@ -70,6 +70,7 @@ export interface PostCreatePayload {
   post_content?: string
   post_excerpt?: string
   post_status: string
+  post_date?: string
   post_name?: string
   comment_status?: string
   post_type?: string

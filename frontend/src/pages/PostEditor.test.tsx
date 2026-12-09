@@ -56,6 +56,32 @@ describe('Post editor Markdown actions',()=>{
  })
 })
 
+it('shows the WordPress local publication date and submits an edited value',async()=>{
+ vi.clearAllMocks()
+ const datedPost={...post,post_date:'2026-09-28T10:53:00'} as Post
+ vi.mocked(postsApi.get).mockResolvedValue(datedPost)
+ vi.mocked(postsApi.update).mockResolvedValue(datedPost)
+ mount()
+ const date=await screen.findByLabelText('Publish date and time')
+ expect(date).toHaveValue('2026-09-28T10:53')
+ fireEvent.change(date,{target:{value:'2026-10-01T09:30'}})
+ fireEvent.click(screen.getByRole('button',{name:'Save Draft'}))
+ await waitFor(()=>expect(postsApi.update).toHaveBeenCalled())
+ expect(vi.mocked(postsApi.update).mock.calls[0][1].post_date).toBe('2026-10-01T09:30')
+})
+
+it('does not send an unchanged imported publication date',async()=>{
+ vi.clearAllMocks()
+ const datedPost={...post,post_date:'2026-09-28T10:53:00'} as Post
+ vi.mocked(postsApi.get).mockResolvedValue(datedPost)
+ vi.mocked(postsApi.update).mockResolvedValue(datedPost)
+ mount()
+ expect(await screen.findByLabelText('Publish date and time')).toHaveValue('2026-09-28T10:53')
+ fireEvent.click(screen.getByRole('button',{name:'Save Draft'}))
+ await waitFor(()=>expect(postsApi.update).toHaveBeenCalled())
+ expect(vi.mocked(postsApi.update).mock.calls[0][1]).not.toHaveProperty('post_date')
+})
+
 it('a successful new-post save navigates without asking to discard saved work',async()=>{
  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
  vi.mocked(postsApi.create).mockResolvedValue(post)

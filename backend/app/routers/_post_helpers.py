@@ -154,7 +154,11 @@ def stage_create_post(db, data, author_id, post_type="post"):
     from app.services.post_terms import validate_terms, set_terms, recount_terms
     validate_terms(db, data.category_ids, data.tag_ids)
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    post = WPPost(post_author=author_id, post_date=now, post_date_gmt=now,
+    post_date, post_date_gmt = (now, now)
+    if data.post_date is not None:
+        from app.services.post_dates import local_and_gmt_dates
+        post_date, post_date_gmt = local_and_gmt_dates(db, data.post_date)
+    post = WPPost(post_author=author_id, post_date=post_date, post_date_gmt=post_date_gmt,
         post_modified=now, post_modified_gmt=now, post_title=data.post_title,
         post_content="", post_excerpt=data.post_excerpt, post_status=data.post_status,
         post_name=_ensure_unique_slug(db, data.post_name or _slugify(data.post_title), post_type),
@@ -181,6 +185,9 @@ def stage_update_post(db, post, data):
     apply_content(db, post, data)
     for key in ("post_title", "post_excerpt", "post_status", "comment_status", "ping_status", "post_password", "menu_order"):
         if getattr(data, key) is not None: setattr(post, key, getattr(data, key))
+    if data.post_date is not None:
+        from app.services.post_dates import local_and_gmt_dates
+        post.post_date, post.post_date_gmt = local_and_gmt_dates(db, data.post_date)
     if data.post_name is not None:
         post.post_name = _ensure_unique_slug(db, data.post_name, post.post_type, post.ID)
     post.post_modified = datetime.now(timezone.utc).replace(tzinfo=None)
