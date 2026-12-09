@@ -15,6 +15,7 @@ from app.routers.media import router as media_router
 from app.routers.comments import router as comments_router
 from app.routers.users import router as users_router
 from app.routers.dashboard import router as dashboard_router
+from app.routers.site_settings import router as site_settings_router
 
 app = FastAPI(
     title="WP-Replacement API",
@@ -49,6 +50,7 @@ app.include_router(media_router, prefix=PREFIX)
 app.include_router(comments_router, prefix=PREFIX)
 app.include_router(users_router, prefix=PREFIX)
 app.include_router(dashboard_router, prefix=PREFIX)
+app.include_router(site_settings_router, prefix=PREFIX)
 
 # ── Serve uploaded files ──────────────────────────────────────────────────────
 

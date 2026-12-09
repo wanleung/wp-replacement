@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom'
 import {
   LayoutDashboard, FileText, File, Image, Tag, Folder,
   MessageSquare, Users, LogOut, Menu, X,
+  Settings,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 
@@ -15,6 +16,7 @@ const nav = [
   { label: 'Tags', icon: Tag, path: '/tags' },
   { label: 'Comments', icon: MessageSquare, path: '/comments' },
   { label: 'Users', icon: Users, path: '/users' },
+  { label: 'Site Settings', icon: Settings, path: '/site-settings' },
 ]
 
 interface SidebarLinkProps {

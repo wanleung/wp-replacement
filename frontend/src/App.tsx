@@ -10,6 +10,7 @@ import MediaLibrary from '@/pages/MediaLibrary'
 import TermManager from '@/pages/TermManager'
 import CommentsPage from '@/pages/CommentsPage'
 import UsersPage from '@/pages/UsersPage'
+import SiteSettings from '@/pages/SiteSettings'
 
 function AppLayout() {
   return (
@@ -51,6 +52,9 @@ const router = createBrowserRouter(createRoutesFromElements(
 
             {/* Users */}
             <Route path="users" element={<UsersPage />} />
+
+            {/* Site settings */}
+            <Route path="site-settings" element={<SiteSettings />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
